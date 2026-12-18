@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+import importlib
+import logging
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
-from homeassistant.components.climate import HVACMode
+import pytest
+from homeassistant.components.climate import ATTR_CURRENT_TEMPERATURE, HVACMode
+from homeassistant.const import ATTR_TEMPERATURE
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
+from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.mtec.api import MtecApiError
+from custom_components.mtec import climate as climate_module
+from custom_components.mtec.api import MtecApiClient, MtecApiError
 from custom_components.mtec.climate import (
     PRESET_DAY,
     PRESET_NIGHT,
@@ -16,7 +24,8 @@ from custom_components.mtec.climate import (
     PRESET_VACATION,
     MtecClimate,
 )
-from custom_components.mtec.const import HeatCircuitMode
+from custom_components.mtec.const import CONF_HOST, CONF_SCAN_INTERVAL, DOMAIN, HeatCircuitMode
+from custom_components.mtec.coordinator import MtecDataCoordinator
 
 
 def test_climate_hvac_mode_day(coordinator_data: dict[str, Any]) -> None:
@@ -125,7 +134,7 @@ def test_climate_current_temperature(coordinator_data: dict[str, Any]) -> None:
     }
 
     climate = MtecClimate(coordinator, circuit)
-    assert climate.current_temperature == 22.0
+    assert climate.native_current_temperature == 22.0
 
 
 def test_climate_target_temperature(coordinator_data: dict[str, Any]) -> None:
@@ -146,7 +155,7 @@ def test_climate_target_temperature(coordinator_data: dict[str, Any]) -> None:
     }
 
     climate = MtecClimate(coordinator, circuit)
-    assert climate.target_temperature == 21.0
+    assert climate.native_target_temperature == 21.0
 
 
 def test_climate_preset_mode_day(coordinator_data: dict[str, Any]) -> None:
@@ -574,3 +583,48 @@ async def test_climate_turn_off(coordinator_data: dict[str, Any]) -> None:
     # Turn off should set OFF (Standby) mode
     coordinator.client.async_write_value.assert_called_once_with("hc0_mode", 0.0)
     coordinator.async_request_refresh.assert_called_once()
+
+
+def test_climate_provides_no_deprecated_members(caplog: pytest.LogCaptureFixture) -> None:
+    """Test that loading the climate module logs no deprecated climate members.
+
+    Home Assistant checks the entity class once, when the module defines it, so the
+    module is loaded again while the log is captured.
+    """
+    with caplog.at_level(logging.WARNING, logger=climate_module.__name__):
+        importlib.reload(climate_module)
+
+    assert "deprecated" not in caplog.text
+
+
+async def test_climate_state_shows_native_temperatures(
+    hass: HomeAssistant, coordinator_data: dict[str, Any]
+) -> None:
+    """Test that the climate state carries the native current and target temperature."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={CONF_HOST: "192.168.1.100", CONF_SCAN_INTERVAL: 30},
+        unique_id="192.168.1.100",
+    )
+    entry.add_to_hass(hass)
+    keys = set(coordinator_data)
+
+    with (
+        patch.object(MtecApiClient, "async_probe_available_keys", return_value=keys),
+        patch.object(MtecApiClient, "available_keys", new_callable=PropertyMock, return_value=keys),
+        patch.object(
+            MtecApiClient, "async_read_device_info", return_value={"firmware_version": "1.0.0"}
+        ),
+        patch.object(MtecDataCoordinator, "_async_update_data", return_value=coordinator_data),
+    ):
+        await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+    entity_id = er.async_get(hass).async_get_entity_id(
+        "climate", DOMAIN, "192.168.1.100_hc0_climate"
+    )
+    assert entity_id is not None
+    state = hass.states.get(entity_id)
+    assert state is not None
+    assert state.attributes[ATTR_CURRENT_TEMPERATURE] == 22.0
+    assert state.attributes[ATTR_TEMPERATURE] == 21.0
