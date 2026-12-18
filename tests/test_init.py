@@ -132,7 +132,7 @@ async def test_setup_skips_unavailable_signals(hass: HomeAssistant) -> None:
 
 def _create_entry(hass: HomeAssistant) -> Any:
     """Create and add a config entry using MockConfigEntry."""
-    from pytest_homeassistant_custom_component.common import MockConfigEntry
+    from pytest_homeassistant.common import MockConfigEntry
 
     entry = MockConfigEntry(
         domain=DOMAIN,
