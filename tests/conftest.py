@@ -2,27 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
-
 import pytest
-from homeassistant.core import HomeAssistant
 
 
 def pytest_configure(config: pytest.Config) -> None:
     """Configure pytest."""
     config.addinivalue_line("markers", "asyncio: mark test as async")
-
-
-@pytest.fixture(autouse=True)
-def auto_enable_custom_integrations(enable_custom_integrations: None) -> Generator[None]:
-    """Enable custom integrations in Home Assistant."""
-    yield
-
-
-@pytest.fixture
-async def hass(hass: HomeAssistant) -> HomeAssistant:
-    """Return a Home Assistant instance."""
-    return hass
 
 
 @pytest.fixture
