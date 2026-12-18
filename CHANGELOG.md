@@ -5,6 +5,29 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v1.3.0] - 2026-12-18
+
+Moves the climate entities to the temperature properties of Home Assistant 2026.11, which is now the minimum version.
+
+### Fixes
+
+- The climate entities report their current and target temperature through the native properties, so Home Assistant no longer logs a deprecation warning for them at startup. The old properties stop working in Home Assistant 2027.11.
+- Home Assistant 2026.11.0 or later is required; older versions do not read the native properties.
+
+### Testing
+
+- Tests run on `pytest-homeassistant` 2026.12.2, the test package Home Assistant now publishes. `pytest-homeassistant-custom-component` stopped at Home Assistant 2026.10.4.
+- A test reloads the climate module and fails if Home Assistant reports a deprecated member.
+
+### Dependencies
+
+- ruff 0.17.3 → 0.17.6.
+
+### Documentation & Links
+
+- [README](https://github.com/fabianwimberger/homeassistant-mtec-http#readme)
+- [Full changelog](https://github.com/fabianwimberger/homeassistant-mtec-http/compare/v1.2.9...v1.3.0)
+
 ## [v1.2.9] - 2026-11-06
 
 Raises the aiohttp floor and refreshes the test harness.
