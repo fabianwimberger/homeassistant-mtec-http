@@ -100,7 +100,7 @@ async def async_setup_entry(
 class MtecClimate(MtecEntity, ClimateEntity):
     """M-TEC climate entity for a heating circuit."""
 
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.AUTO, HVACMode.HEAT]
     _attr_preset_modes = [PRESET_NONE, PRESET_DAY, PRESET_NIGHT, PRESET_VACATION, PRESET_PARTY]
     _attr_supported_features = (
@@ -161,14 +161,14 @@ class MtecClimate(MtecEntity, ClimateEntity):
         return _MODE_TO_HVAC.get(raw, HVACMode.AUTO)
 
     @property
-    def current_temperature(self) -> float | None:
+    def native_current_temperature(self) -> float | None:
         if self.coordinator.data is None:
             return None
         value = self.coordinator.data.get(self._room_temp_key)
         return float(value) if isinstance(value, (int, float)) else None
 
     @property
-    def target_temperature(self) -> float | None:
+    def native_target_temperature(self) -> float | None:
         if (
             self._optimistic_temp_key == self._room_set_temp_key
             and self._optimistic_temp_value is not None
