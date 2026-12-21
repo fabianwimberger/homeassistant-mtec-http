@@ -20,8 +20,8 @@ dependencies = [
 
 [project.optional-dependencies]
 lint = [
-    "ruff==0.17.7",
-    "mypy==2.4.1",
+    "ruff==0.17.8",
+    "mypy==2.5.0",
 ]
 dev = [
     "homeassistant-mtec-http[lint]",
