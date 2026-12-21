@@ -30,6 +30,9 @@ dev = [
     "pytest-cov==7.1.0",
     # The maintained fork retains the aioresponses import used by the tests.
     "aioresponses-ng==0.8.2",
+    # pytest-homeassistant 2026.12.2 patches habluetooth.util.recover_adapter,
+    # which habluetooth 10.0.0 removed.
+    "habluetooth==9.0.0",
 ]
 
 [tool.pytest.ini_options]
