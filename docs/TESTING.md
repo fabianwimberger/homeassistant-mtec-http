@@ -1,5 +1,7 @@
 # Testing with a Fresh Home Assistant Instance
 
+[README](../README.md) · [Entities](entities.md) · **Testing**
+
 This guide walks through setting up a clean Home Assistant instance to test the M-TEC integration without touching your production environment.
 
 ## Prerequisites
@@ -45,6 +47,9 @@ docker restart ha-test
 6. Set scan interval (15s is a good default)
 
 ## 4. What to Verify
+
+> [!WARNING]
+> Climate, number and select changes are written to the real heat pump. Note the old values and restore them.
 
 ### Entities created
 
