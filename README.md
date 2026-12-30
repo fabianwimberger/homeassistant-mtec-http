@@ -1,85 +1,161 @@
 # M-TEC Heat Pump Integration for Home Assistant
 
-[![CI](https://github.com/fabianwimberger/homeassistant-mtec-http/actions/workflows/ci.yml/badge.svg)](https://github.com/fabianwimberger/homeassistant-mtec-http/actions)
+[![CI](https://github.com/fabianwimberger/homeassistant-mtec-http/actions/workflows/ci.yml/badge.svg)](https://github.com/fabianwimberger/homeassistant-mtec-http/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/fabianwimberger/homeassistant-mtec-http/branch/main/graph/badge.svg)](https://codecov.io/gh/fabianwimberger/homeassistant-mtec-http)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Disclaimer**: This is an independent, open-source project created by the community. It is **not affiliated with, endorsed by, or sponsored by M-TEC or mtec-systems**. "M-TEC" and the M-TEC logo are trademarks of their respective owners. Use at your own risk.
+A custom [Home Assistant](https://www.home-assistant.io/) integration that reads and controls M-TEC heat pumps over their built-in HTTP API, without an MQTT broker.
 
-Custom integration for [Home Assistant](https://www.home-assistant.io/) that communicates directly with M-TEC heat pumps via their built-in HTTP API (`/var/readWriteVars`). No MQTT broker or middleman needed.
+**[Entities](docs/entities.md)** · [Testing](docs/TESTING.md) · [Releases](https://github.com/fabianwimberger/homeassistant-mtec-http/releases)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/demo-dark.gif">
+  <img src="docs/images/demo-light.gif" width="100%" alt="Home Assistant adds the M-TEC Heat Pump integration with the address 192.0.2.20, opens the new device and sets the thermostat of heating circuit 0 to the Night preset, which lowers the target from 21.5 to 18 °C">
+</picture>
+
+<sub>Recorded with a simulated heat pump.</sub>
 
 ## Background
 
-M-TEC heat pumps expose a local HTTP API, but there is no native Home Assistant integration for it. Existing options rely on MQTT bridges or extra hardware. This talks to the pump directly, auto-discovers which signals the unit supports, and exposes them as HA entities including climate controls and energy-dashboard sensors.
+M-TEC heat pumps expose a local HTTP API, but Home Assistant has no native integration for it. Existing options rely on MQTT bridges or extra hardware. This integration talks to the pump directly, finds which signals the unit supports and creates entities for them.
 
 ## Features
 
-- **70+ entities** — sensors, binary sensors, numbers, selects, and climate thermostats
-- **Auto-discovery** — probes available signals at startup (units vary by configuration)
-- **Climate control** — thermostat UI for heating circuits with HVAC modes and presets
-- **Energy dashboard** — total heating and electrical energy sensors with `total_increasing` state class; add them under **Settings > Dashboards > Energy**
-- **Real-time updates** — configurable polling interval (5-300 seconds)
-- **Diagnostics** — **Download diagnostics** on the integration page dumps the configuration, probed signals, and current values
-- **Multi-language** — English and German translations included
+- **Sensors and controls** — sensors, binary sensors, numbers, selects and climate entities: up to 50, plus 15 per heating circuit
+- **Auto-discovery** — only signals your unit supports become entities, for up to 8 heating circuits
+- **Climate control** — a thermostat per heating circuit with HVAC modes and presets
+- **Energy dashboard** — total heating and electrical energy sensors with the `total_increasing` state class
+- **Polling** — every 5–300 seconds, 15 by default
+- **Diagnostics** — download the configuration, probed signals and current values from the integration page
+- **Two languages** — English and German translations
 
 ## Quick Start
 
-### Installation (HACS - Recommended)
+Requirements:
 
-1. Open HACS in Home Assistant
-2. Click the three dots in the top right and select **Custom repositories**
-3. Add `https://github.com/fabianwimberger/homeassistant-mtec-http` as an **Integration**
-4. Search for "M-TEC Heat Pump" and install it
-5. Restart Home Assistant
+- Home Assistant 2026.11.0 or newer
+- an M-TEC heat pump that Home Assistant can reach on your network
 
-### Installation (Manual)
+### 1. Install
+
+**HACS**
+
+1. Open HACS in Home Assistant.
+2. Click the three dots in the top right and select **Custom repositories**.
+3. Add `https://github.com/fabianwimberger/homeassistant-mtec-http` as an **Integration**.
+4. Search for "M-TEC Heat Pump" and install it.
+5. Restart Home Assistant.
+
+<details>
+<summary>Manual install</summary>
 
 ```bash
-# Clone into your Home Assistant custom_components directory
 cd /path/to/homeassistant/config
 git clone https://github.com/fabianwimberger/homeassistant-mtec-http.git
+mkdir -p custom_components
 mv homeassistant-mtec-http/custom_components/mtec custom_components/
 rm -rf homeassistant-mtec-http
 ```
 
 Restart Home Assistant.
 
-### Configuration
+</details>
 
-1. Go to **Settings > Devices & Services > Add Integration**
-2. Search for "M-TEC Heat Pump"
-3. Enter the IP address of your heat pump (default: `192.168.1.100`)
-4. Set the scan interval in seconds (default: 15, range: 5-300)
+### 2. Set Up
 
-The integration validates the connection by reading the outdoor temperature before completing setup.
+1. Go to **Settings > Devices & Services > Add Integration**.
+2. Search for "M-TEC Heat Pump".
+3. Enter the IP address or hostname of your heat pump. The form is prefilled with `192.168.1.100`.
+4. Set the scan interval.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/setup-dark.webp">
+  <img src="docs/images/setup-light.webp" width="100%" alt="Set-up dialog with the fields Host, filled with 192.0.2.20, and Scan interval, 15 seconds">
+</picture>
+
+The integration reads the outdoor temperature to check the connection, then creates the entities.
+
+```mermaid
+sequenceDiagram
+  actor You
+  participant HA as Home Assistant
+  participant HP as Heat pump
+  You->>HA: Host and scan interval
+  HA->>HP: Read outdoor temperature
+  HP-->>HA: Value
+  HA->>HP: Probe each signal on its own
+  HP-->>HA: Value, or HTTP 500 if missing
+  HA->>HP: Read firmware and serial number
+  HA-->>You: Device and entities
+```
 
 ## How It Works
 
-```
-Startup → Probe available signals → Read device info → Create entities → Poll for updates
+```mermaid
+flowchart LR
+  HP([Heat pump]):::ext <-->|HTTP| API[API client<br/>convert units]
+  API --> C[Coordinator<br/>every 15 s]
+  C --> E([Entities]):::out
+  classDef default fill:#868d8614,stroke:#868d86
+  classDef ext stroke:#868d86,stroke-dasharray:4 3
+  classDef out fill:#3f8fd666,stroke:#3f8fd6
 ```
 
-The M-TEC API returns HTTP 500 if any requested signal doesn't exist on the unit. At startup, the integration probes each signal individually to determine which entities to create. This handles different heat pump configurations without manual setup.
-
-- Communicates via HTTP POST to `http://<host>/var/readWriteVars`
-- All entities share a single HA device ("M-TEC Heat Pump") that shows firmware version and serial number
-- The API covers up to 8 heating circuits, 4 hot water tanks, and 4 heat pumps; HC0/HC1 and heatpump[0] are implemented
+- All reads and writes are HTTP POSTs to `http://<host>/var/readWriteVars`. The integration sends no credentials.
+- The API answers HTTP 500 if any requested signal does not exist, so each signal is probed on its own at startup. After that, one request per interval reads all of them.
+- A heating circuit whose return temperature reads 0 is treated as not fitted and hidden.
+- All entities belong to one device, "M-TEC Heat Pump", which shows the firmware version and serial number.
+- Heating circuits 0–7 are supported. For the heat pump, buffer tank and hot water tank, only the first one is read.
 
 ## Entities
 
-Two climate entities (HC0/HC1 thermostats with Off, Auto and Heat modes and Day, Night, Vacation and Party presets), sensors for temperatures, pressures, power and energy, plus binary sensors, numbers and selects for the adjustable values. Only signals the unit reports are created. The list is in [docs/entities.md](docs/entities.md).
+Climate entities have the modes Off, Auto and Heat and the presets Day, Night, Vacation and Party. All entities are listed in [docs/entities.md](docs/entities.md).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/device-dark.webp">
+  <img src="docs/images/device-light.webp" width="100%" alt="Device page of the M-TEC Heat Pump with firmware, serial number and controls for two heating circuits and hot water">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/thermostat-dark.webp">
+  <img src="docs/images/thermostat-light.webp" width="100%" alt="Thermostat of heating circuit 0: 21.4 °C now, target 21.5 °C, mode Auto, preset None">
+</picture>
+
+To show energy use, add **Total heating energy** and **Total electrical energy** under **Settings > Dashboards > Energy**.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/energy-dark.webp">
+  <img src="docs/images/energy-light.webp" width="60%" alt="Energy dashboard chart with daily heating energy and electrical energy of the heat pump over eight days">
+</picture>
 
 ## Configuration
 
-### Changing Settings After Setup
+| Setting | Default | Range | Change it later with |
+|---|---|---|---|
+| Host | `192.168.1.100` (prefilled) | IP address or hostname | **Reconfigure** on the integration card |
+| Scan interval | 15 s | 5–300 s | **Configure** on the integration card |
 
-- **Host**: Use the "Reconfigure" option on the integration card to change the IP address
-- **Scan interval**: Use the "Configure" option to adjust the polling interval at runtime
+> [!NOTE]
+> Entity IDs are tied to the host. After a host change, Home Assistant creates new entities and their history starts again.
 
 ## Troubleshooting
 
-If entities are missing or unavailable, check that the heat pump's web interface is reachable from Home Assistant, then download diagnostics to see which signals were probed. Signals the unit does not support are not created.
+| Symptom | What to check |
+|---|---|
+| Setup says it cannot connect | The heat pump's web interface is reachable from Home Assistant and the address is right |
+| Entities are missing | [Download diagnostics](docs/entities.md#diagnostics) to see which signals were found, then reload the integration |
+| Entities are unavailable | The pump is reachable; the Home Assistant log shows the fetch error |
+
+Independent project, not affiliated with M-TEC or mtec-systems. "M-TEC" and the M-TEC logo are trademarks of their owners. Use at your own risk.
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) file.
+[MIT](LICENSE).
+
+### Third-Party Licenses
+
+| Component | License |
+|---|---|
+| [Home Assistant](https://github.com/home-assistant/core) | Apache-2.0 |
+| [aiohttp](https://github.com/aio-libs/aiohttp) | Apache-2.0 |
+| [voluptuous](https://github.com/alecthomas/voluptuous) | BSD-3-Clause |
